@@ -1,6 +1,6 @@
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "http://192.168.1.101:8080",
+    "ANTHROPIC_BASE_URL": "http://192.168.1.101:8000",
     "ANTHROPIC_AUTH_TOKEN": "dummy",
 
     "API_TIMEOUT_MS": "1800000",
