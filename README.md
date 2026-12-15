@@ -1,6 +1,6 @@
-Copy the content of this directory (README.md not required of course) into ~/.claude.
+Copy the content of this directory (README.md not required of course) into ~/.claude. Copy `launch-claude.sh` in `/usr/local/bin`.
 
 Then run:
-```Bash
-claude --settings ~/.claude/strata-qwen3.8-flash-next.json
+```bash
+launch-claude.sh -u http://<host>:<port> --settings ~/.claude/local-llm.json
 ```
