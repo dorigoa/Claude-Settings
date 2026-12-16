@@ -38,22 +38,23 @@ usage() {
   cat <<'EOF'
 Usage: claude-ctx.sh [options] [-- arguments for claude]
 
-  -u, --probe-url URL    inference server to query
-                         (default: http://127.0.0.1:8080)
-  -b, --base-url URL     value for ANTHROPIC_BASE_URL (default: --probe-url).
-                         Use it when claude talks to an Anthropic-compatible
-                         proxy other than the server you are querying.
-  -p, --pct N            percentage (1-100) of the real context at which to set
-                         the auto-compact window (default 80)
-  -c, --ctx N            force the context size, skip detection
-  -m, --model NAME       force the model name, skip detection
-  -s, --base-settings F  base settings.json to merge the overlay onto.
-                         --settings F is accepted as a synonym: do NOT pass it
-                         through to claude, it would override the generated
-                         overlay.
-  -n, --dry-run          print the overlay, do not launch claude
-  -v, --verbose          show probe attempts on stderr
-  -h, --help             this message
+  -e, --probe-endpoint <host>:<port>  inference endpoint to query
+                                      (default: http://127.0.0.1:8080)
+  -s, --https                         use https protocol instead of http
+  -b, --base-url URL                  value for ANTHROPIC_BASE_URL (default: --probe-url).
+                                      Use it when claude talks to an Anthropic-compatible
+                                      proxy other than the server you are querying.
+  -p, --pct N                         percentage (1-100) of the real context at which to set
+                                      the auto-compact window (default 80)
+  -c, --ctx N                         force the context size, skip detection
+  -m, --model NAME                    force the model name, skip detection
+  -s, --base-settings F               base settings.json to merge the overlay onto.
+                                      --settings F is accepted as a synonym: do NOT pass it
+                                      through to claude, it would override the generated
+                                      overlay.
+  -n, --dry-run                       print the overlay, do not launch claude
+  -v, --verbose                       show probe attempts on stderr
+  -h, --help                          this message
 
 Examples:
   claude-ctx.sh -u http://127.0.0.1:8080 -p 75
@@ -69,8 +70,9 @@ die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
 CLAUDE_ARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -u|--probe-url)                    PROBE_URL="${2:?}"; shift 2 ;;
+    -e|--probe-endpoint)               PROBE_URL="http://${2:?}"; shift 2 ;;
     -b|--base-url)                     BASE_URL="${2:?}"; shift 2 ;;
+    -s|--https)                        PROBLE_URL="${PROBE_URL/#http:\/\//https:\/\/}"; shift 1 ;;
     -p|--pct)                          PCT="${2:?}"; shift 2 ;;
     -c|--ctx)                          CTX="${2:?}"; SRC_CTX="command line"; shift 2 ;;
     -m|--model)                        MODEL="${2:?}"; SRC_MODEL="command line"; shift 2 ;;
