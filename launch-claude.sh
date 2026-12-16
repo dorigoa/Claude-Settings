@@ -1,23 +1,4 @@
 #!/usr/bin/env bash
-# claude-ctx.sh — detect the model name and context size from the local
-# inference server, then launch `claude` with matching context/auto-compact
-# variables.
-#
-# The two pieces of information come from different sources:
-#   name    : the canonical id from GET /v1/models (the one the API accepts), or
-#             the .model field of a 1-token completion response. Never the
-#             basename of model_path: that is a file on disk, not an API id.
-#   context : /props from llama.cpp (the value the server was started with),
-#             then the fields of /v1/models, then config.json in the
-#             HuggingFace cache.
-#
-# In model listings, entries with "alias_of" (llama-swap, Strata) and entries
-# that are not loaded are discarded. If more than one survives, the listing is
-# unreliable (mlx_lm.server lists the HF cache, not the active model) and we
-# fall back to the completion probe, which deliberately omits the "model"
-# field: mlx_lm.server would load the named model in place of the running one.
-#
-# Dependencies: bash 4+, curl, jq (python3 only for the HF cache fallback).
 
 set -euo pipefail
 
@@ -32,7 +13,7 @@ TIMEOUT=10
 
 MODEL=""; SRC_MODEL=""
 CTX="";   SRC_CTX=""
-PROPS_NAME=""                # basename of model_path: last resort only
+PROPS_NAME=""                # basename of model_path: only as last resort
 
 usage() {
   cat <<'EOF'
