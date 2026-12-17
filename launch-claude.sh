@@ -119,7 +119,7 @@ probe_props() {
   path=$(jqf "$body" '.model_path, .default_generation_settings.model, .model | strings')
   if [[ -n "$path" ]]; then PROPS_NAME=$(basename -- "$path"); fi
   set_ctx "$(jqf "$body" '.n_ctx, .default_generation_settings.n_ctx | numbers')" \
-          'llama.cpp /props (n_ctx)'
+          ' /props (n_ctx)'
 }
 
 # model listings: /v1/models (the id the API accepts) and /api/v0/models (LM Studio)
@@ -143,7 +143,7 @@ probe_models() {
   set_ctx "$(jqf "$entry" '.max_model_len, .context_length, .max_context_length,
                            .loaded_context_length, .meta.n_ctx, .limit.context | numbers')" \
           "$path (canonical entry)"
-  set_model "$(jqf "$entry" '.id | strings')" "$path (voce canonica)"
+  set_model "$(jqf "$entry" '.id | strings')" "$path (canonical entry)"
   [[ -n "$MODEL" ]]
 }
 
