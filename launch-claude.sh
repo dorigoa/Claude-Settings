@@ -10,6 +10,7 @@ DRY_RUN=0
 VERBOSE=0
 HF_CACHE="${HF_HOME:-$HOME/.cache/huggingface}/hub"
 TIMEOUT=10
+HTTPS="no"
 
 MODEL=""; SRC_MODEL=""
 CTX="";   SRC_CTX=""
@@ -38,8 +39,8 @@ Usage: claude-ctx.sh [options] [-- arguments for claude]
   -h, --help                          this message
 
 Examples:
-  claude-ctx.sh -u http://127.0.0.1:8080 -p 75
-  claude-ctx.sh -u http://192.168.1.200:8000 -s ~/.claude/local-llm.json -n
+  claude-ctx.sh -e 127.0.0.1:8080 -p 75
+  claude-ctx.sh -e 192.168.1.200:8000 -s ~/.claude/local-llm.json -n
 EOF
 }
 
@@ -51,9 +52,9 @@ die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
 CLAUDE_ARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -e|--probe-endpoint)               PROBE_URL="http://${2:?}"; shift 2 ;;
+    -e|--probe-endpoint)               PROBE_URL="${2:?}"; shift 2 ;;
     -b|--base-url)                     BASE_URL="${2:?}"; shift 2 ;;
-    -s|--https)                        PROBLE_URL="${PROBE_URL/#http:\/\//https:\/\/}"; shift 1 ;;
+    -s|--https)                        HTTPS="yes"; shift 1 ;;
     -p|--pct)                          PCT="${2:?}"; shift 2 ;;
     -c|--ctx)                          CTX="${2:?}"; SRC_CTX="command line"; shift 2 ;;
     -m|--model)                        MODEL="${2:?}"; SRC_MODEL="command line"; shift 2 ;;
@@ -75,7 +76,21 @@ done
 [[ -z "$CTX" || "$CTX" =~ ^[0-9]+$ ]] || die "--ctx must be an integer"
 [[ -z "$BASE_SETTINGS" || -r "$BASE_SETTINGS" ]] || die "settings file not readable: $BASE_SETTINGS"
 
-PROBE_URL="${PROBE_URL%/}"
+if [[ "$PROBE_URL" == "mac" ]]; then
+  PROBE_URL="192.168.1.101:8000"
+fi
+
+if [[ "$PROBE_URL" == "pc" ]]; then
+  PROBE_URL="192.168.1.200:8000"
+fi
+
+if [[ "${HTTPS,,}" == "yes" || "${HTTPS,,}" == "1" ]]; then
+  PROBE_URL="https://${PROBE_URL%/}"
+else
+  PROBE_URL="http://${PROBE_URL%/}"
+fi
+
+#PROBE_URL="${PROBE_URL%/}"
 BASE_URL="${BASE_URL:-$PROBE_URL}"; BASE_URL="${BASE_URL%/}"
 
 # key for servers that insist on one; locally any string will do
