@@ -12,6 +12,18 @@
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"
   },
 
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git tag:*)",
+      "Bash(git push:*)",
+      "Bash(git log:*)"
+    ]
+  },
+
   "agent": "reduced",
   "effortLevel": "medium",
   "autoMemoryEnabled": false,
