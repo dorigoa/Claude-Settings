@@ -16,6 +16,8 @@ MODEL=""; SRC_MODEL=""
 CTX="";   SRC_CTX=""
 PROPS_NAME=""                # basename of model_path: only as last resort
 
+EFFORT=""
+
 usage() {
   cat <<'EOF'
 Usage: claude-ctx.sh [options] [-- arguments for claude]
@@ -34,6 +36,7 @@ Usage: claude-ctx.sh [options] [-- arguments for claude]
                                       --settings F is accepted as a synonym: do NOT pass it
                                       through to claude, it would override the generated
                                       overlay.
+  -f, --effort EFFORT                 explicitly set effort level
   -n, --dry-run                       print the overlay, do not launch claude
   -v, --verbose                       show probe attempts on stderr
   -h, --help                          this message
@@ -60,6 +63,7 @@ while [[ $# -gt 0 ]]; do
     -m|--model)                        MODEL="${2:?}"; SRC_MODEL="command line"; shift 2 ;;
     -S|--base-settings|--settings)     BASE_SETTINGS="${2:?}"; shift 2 ;;
     --base-settings=*|--settings=*)    BASE_SETTINGS="${1#*=}"; shift ;;
+    -f|--effort)                       EFFORT="--effort ${2:?}"; shift 2 ;;
     -n|--dry-run)                      DRY_RUN=1; shift ;;
     -v|--verbose)                      VERBOSE=1; shift ;;
     -h|--help)                         usage; exit 0 ;;
@@ -250,6 +254,11 @@ else
   printf 'window : not set, compaction happens at the model limit\n'
 fi
 
+# declare -A effort
+# effort["qwen3"]="medium"
+# effort["qwen4"]="low"
+# effort[""]
+
 if (( DRY_RUN == 1 )); then
   printf -- '--- settings overlay ---\n'
   jq . "$SETTINGS_FILE"
@@ -260,4 +269,4 @@ fi
 # exported in the shell: a value in env overrides the same-named export, and
 # --settings takes precedence over user/project/local settings.
 command -v claude >/dev/null 2>&1 || die "'claude' not found in PATH"
-claude --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
+claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
