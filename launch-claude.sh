@@ -265,10 +265,23 @@ fi
 # exported in the shell: a value in env overrides the same-named export, and
 # --settings takes precedence over user/project/local settings.
 command -v claude >/dev/null 2>&1 || die "'claude' not found in PATH"
-echo claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
+cmd=(
+  claude
+  ${EFFORT}
+  --settings "$SETTINGS_FILE"
+  "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
+)
+
+{ printf '%q ' "${cmd[@]}"; printf '\n'; } | tee -a "$log"
+
+#echo claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
+
 if (( DRY_RUN == 1 )); then
   printf -- '--- settings overlay ---\n'
   jq . "$SETTINGS_FILE"
   exit 0
 fi
-claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
+
+"${cmd[@]}"
+
+#claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
