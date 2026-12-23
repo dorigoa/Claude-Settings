@@ -269,4 +269,6 @@ fi
 # exported in the shell: a value in env overrides the same-named export, and
 # --settings takes precedence over user/project/local settings.
 command -v claude >/dev/null 2>&1 || die "'claude' not found in PATH"
+echo claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
+
 claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
