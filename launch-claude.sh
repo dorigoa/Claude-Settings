@@ -272,7 +272,7 @@ cmd=(
   "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
 )
 
-{ printf '%q ' "${cmd[@]}"; printf '\n'; } | tee -a "$log"
+{ printf '%q ' "${cmd[@]}"; printf '\n'; }
 
 #echo claude ${EFFORT} --settings "$SETTINGS_FILE" "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
 
