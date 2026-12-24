@@ -126,6 +126,10 @@ probe_props() {
           ' /props (n_ctx)'
 }
 
+# fields in which the various engines expose the context size in a model entry
+CTX_FIELDS='.max_model_len, .context_length, .max_context_length,
+            .loaded_context_length, .meta.n_ctx?, .limit.context? | numbers'
+
 # model listings: /v1/models (the id the API accepts) and /api/v0/models (LM Studio)
 probe_models() {
   local path="$1" body entry n
@@ -133,7 +137,7 @@ probe_models() {
   body=$(req "$PROBE_URL$path") || return 1
   body=$(jq -c '
     [ (.data? // .) | if type == "array" then .[] else empty end
-      | select(has("alias_of") | not)
+      | select(.alias_of? == null)
       | select(((.status.value? // .state? // .status? // "loaded")
                 | tostring | ascii_downcase) as $s
                | $s == "loaded" or $s == "ready" or $s == "active" or $s == "running") ]
@@ -144,11 +148,31 @@ probe_models() {
     return 1
   fi
   entry=$(jq -c '.[0]' <<<"$body")
-  set_ctx "$(jqf "$entry" '.max_model_len, .context_length, .max_context_length,
-                           .loaded_context_length, .meta.n_ctx, .limit.context | numbers')" \
+  set_ctx "$(jqf "$entry" "$CTX_FIELDS")" \
           "$path (canonical entry)"
   set_model "$(jqf "$entry" '.id | strings')" "$path (canonical entry)"
   [[ -n "$MODEL" ]]
+}
+
+# /v1/models again, context size only: for engines without /props (e.g. Splash)
+# whose listing was discarded by probe_models. Uses the entry of the detected
+# model if there is one, otherwise the first entry of the listing.
+probe_models_ctx() {
+  local body entry val id
+  log "GET $PROBE_URL/v1/models (context size only)"
+  body=$(req "$PROBE_URL/v1/models") || return 1
+  entry=$(jq -c --arg m "$MODEL" '
+    [ (.data? // .) | if type == "array" then .[] else empty end | objects ]
+    | (map(select($m != "" and .id == $m)) + .)[0] // empty' <<<"$body" 2>/dev/null) || return 1
+  [[ -n "$entry" ]] || return 1
+  val=$(jqf "$entry" "$CTX_FIELDS") || true
+  [[ -n "$val" ]] || return 1
+  id=$(jqf "$entry" '.id | strings') || true
+  if [[ -n "$MODEL" && "$id" != "$MODEL" ]]; then
+    warn "'$MODEL' is not listed in /v1/models: using the context size of the first entry ('$id'). Check it with --ctx."
+  fi
+  set_ctx "$val" "/v1/models (entry '$id')"
+  set_model "$id" "/v1/models (first entry)"
 }
 
 # 1-token completion: the name the server actually reports
@@ -195,6 +219,7 @@ probe_props                  || true   # context size
 probe_models /v1/models      || true   # canonical id (+ context if still missing)
 probe_models /api/v0/models  || true   # LM Studio: fills in whatever is missing
 [[ -n "$MODEL" ]] || probe_completion || true
+[[ -n "$CTX"   ]] || probe_models_ctx || true   # engines without /props (Splash)
 [[ -n "$CTX"   ]] || probe_hf_config  || true
 
 if [[ -z "$MODEL" && -n "$PROPS_NAME" ]]; then
@@ -205,7 +230,7 @@ fi
 [[ -n "$MODEL" ]] || die "model name not detected on $PROBE_URL: use --model NAME"
 if [[ -z "$CTX" ]]; then
   printf 'model detected: %s\n' "$MODEL" >&2
-  die "context size not detected on $PROBE_URL (mlx_lm.server does not expose it): use --ctx N"
+  die "context size not detected on $PROBE_URL (the engine does not expose it): use --ctx N"
 fi
 [[ "$CTX" =~ ^[0-9]+$ ]] || die "context size is not numeric: '$CTX'"
 
