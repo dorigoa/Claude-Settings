@@ -16,7 +16,8 @@ MODEL=""; SRC_MODEL=""
 CTX="";   SRC_CTX=""
 PROPS_NAME=""                # basename of model_path: only as last resort
 
-EFFORT=""
+EFFORT=""; SRC_EFFORT=""
+EFFORT_LEVELS=""             # levels the chat template accepts, from /props (space separated)
 
 usage() {
   cat <<'EOF'
@@ -36,7 +37,9 @@ Usage: claude-ctx.sh [options] [-- arguments for claude]
                                       --settings F is accepted as a synonym: do NOT pass it
                                       through to claude, it would override the generated
                                       overlay.
-  -f, --effort EFFORT                 explicitly set effort level
+  -f, --effort EFFORT                 explicitly set effort level (default: the one in the
+                                      settings). If the server lists the levels it accepts
+                                      and this is not one of them, 'high' is used instead.
   -n, --dry-run                       print the overlay, do not launch claude
   -v, --verbose                       show probe attempts on stderr
   -h, --help                          this message
@@ -63,7 +66,7 @@ while [[ $# -gt 0 ]]; do
     -m|--model)                        MODEL="${2:?}"; SRC_MODEL="command line"; shift 2 ;;
     -S|--base-settings|--settings)     BASE_SETTINGS="${2:?}"; shift 2 ;;
     --base-settings=*|--settings=*)    BASE_SETTINGS="${1#*=}"; shift ;;
-    -f|--effort)                       EFFORT="--effort ${2:?}"; shift 2 ;;
+    -f|--effort)                       EFFORT="${2:?}"; SRC_EFFORT="command line"; shift 2 ;;
     -n|--dry-run)                      DRY_RUN=1; shift ;;
     -v|--verbose)                      VERBOSE=1; shift ;;
     -h|--help)                         usage; exit 0 ;;
@@ -124,6 +127,9 @@ probe_props() {
   if [[ -n "$path" ]]; then PROPS_NAME=$(basename -- "$path"); fi
   set_ctx "$(jqf "$body" '.n_ctx, .default_generation_settings.n_ctx | numbers')" \
           ' /props (n_ctx)'
+  # only templates with a fixed set of levels list them; others leave this empty
+  EFFORT_LEVELS=$(jq -r '.chat_template_caps.reasoning_effort_levels? // [] | join(" ")' \
+                  <<<"$body" 2>/dev/null) || EFFORT_LEVELS=""
 }
 
 # fields in which the various engines expose the context size in a model entry
@@ -241,6 +247,30 @@ case "$MODEL" in
   claude-*)          warn "the name starts with claude-: it may resolve to a known model and ignore the declared value." ;;
 esac
 
+# ----------------------------------------------------------------- effort ----
+# A level the chat template does not know makes every request fail with a 400
+# (e.g. Mistral 5 Nano: low, high, max but no medium). --effort is passed only
+# when given by the user or needed to replace such a level.
+if [[ -n "$EFFORT_LEVELS" ]]; then
+  WANT="$EFFORT"; SRC_WANT="$SRC_EFFORT"
+  if [[ -z "$WANT" && -n "$BASE_SETTINGS" ]]; then
+    WANT=$(jq -r '.effortLevel // empty' "$BASE_SETTINGS" 2>/dev/null) || WANT=""
+    SRC_WANT="$BASE_SETTINGS"
+  fi
+  if [[ -z "$WANT" && -r "$HOME/.claude/settings.json" ]]; then
+    WANT=$(jq -r --arg m "$MODEL" '.modelSettings[$m].effortLevel? // .effortLevel // empty' \
+           "$HOME/.claude/settings.json" 2>/dev/null) || WANT=""
+    SRC_WANT="$HOME/.claude/settings.json"
+  fi
+  if [[ -z "$WANT" ]]; then
+    warn "no effort level configured; the server accepts only: $EFFORT_LEVELS. Set one with --effort."
+  elif [[ " $EFFORT_LEVELS " != *" $WANT "* ]]; then
+    if [[ " $EFFORT_LEVELS " == *" high "* ]]; then EFFORT="high"; else EFFORT="${EFFORT_LEVELS##* }"; fi
+    SRC_EFFORT="replaces '$WANT'"
+    warn "effort '$WANT' (from $SRC_WANT) is not accepted by the server (accepted: $EFFORT_LEVELS): using '$EFFORT'."
+  fi
+fi
+
 # ---------------------------------------------------------------- overlay ----
 # Auto-compact window at the requested percentage of the real context.
 # No CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: the two would multiply, and the window is
@@ -279,6 +309,10 @@ else
   printf 'window : not set, compaction happens at the model limit\n'
 fi
 
+if [[ -n "$EFFORT" ]]; then
+  printf 'effort : %s (%s)\n' "$EFFORT" "$SRC_EFFORT"
+fi
+
 # declare -A effort
 # effort["qwen3"]="medium"
 # effort["qwen4"]="low"
@@ -292,7 +326,7 @@ fi
 command -v claude >/dev/null 2>&1 || die "'claude' not found in PATH"
 cmd=(
   claude
-  ${EFFORT}
+  ${EFFORT:+--effort "$EFFORT"}
   --settings "$SETTINGS_FILE"
   "${CLAUDE_ARGS[@]+"${CLAUDE_ARGS[@]}"}"
 )
